@@ -62,18 +62,19 @@ const updateStudentProfile = async (userId, data) => {
 const getStudentDashboard = async (userId) => {
   const enrollments = await Enrollment.findAll({
     where: { userId },
-    include: [
-      {
-        model: Course,
-        attributes: [
-          'id',
-          'title',
-          'thumbnail',
-          'shortDescription',
-          'level',
-        ],
-      },
+   include: [
+  {
+    model: Course,
+    as: 'course',
+    attributes: [
+      'id',
+      'title',
+      'thumbnail',
+      'shortDescription',
+      'level',
     ],
+  },
+],
     order: [['createdAt', 'DESC']],
   });
 
