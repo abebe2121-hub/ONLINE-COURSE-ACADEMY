@@ -24,20 +24,28 @@ const adminReviewRoutes = require('./routes/adminReviewRoutes');
 
 const app = express();
 
-// Security
+// ==========================================
+// SECURITY
+// ==========================================
 app.use(helmet());
 app.use(cors());
 
-// Request logging
+// ==========================================
+// REQUEST LOGGING
+// ==========================================
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-// Body parsing
+// ==========================================
+// BODY PARSING
+// ==========================================
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Rate limiting
+// ==========================================
+// RATE LIMITING
+// ==========================================
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
@@ -51,34 +59,47 @@ const apiLimiter = rateLimit({
 
 app.use('/api', apiLimiter);
 
-// Authentication and student routes
+// ==========================================
+// AUTHENTICATION AND STUDENT ROUTES
+// ==========================================
 app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
 
-// Admin routes
+// ==========================================
+// ADMIN ROUTES
+// ==========================================
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/categories', categoryRoutes);
 app.use('/api/admin/courses', courseRoutes);
 app.use('/api/admin/instructors', instructorRoutes);
 app.use('/api/admin/modules', moduleRoutes);
 
-// Lesson administration routes
+// ==========================================
+// LESSON ROUTES
+// ==========================================
 app.use('/api/admin/lessons', lessonRoutes);
 
-// Also expose the same protected lesson routes at /api/lessons
+// Also expose protected lesson routes at /api/lessons
 app.use('/api/lessons', lessonRoutes);
 
+// ==========================================
+// OTHER ADMIN ROUTES
+// ==========================================
 app.use('/api/admin/quizzes', quizRoutes);
 app.use('/api/admin/certificates', certificateRoutes);
 app.use('/api/admin/reviews', adminReviewRoutes);
 
-// Public and student routes
+// ==========================================
+// PUBLIC AND STUDENT ROUTES
+// ==========================================
 app.use('/api/courses', publicCourseRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/certificates/verify', certificateVerificationRoutes);
 app.use('/api/reviews', reviewRoutes);
 
-// Welcome route
+// ==========================================
+// WELCOME ROUTE
+// ==========================================
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
@@ -86,7 +107,9 @@ app.get('/', (req, res) => {
   });
 });
 
-// Health check
+// ==========================================
+// HEALTH CHECK
+// ==========================================
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -94,7 +117,9 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// 404 handler
+// ==========================================
+// 404 HANDLER
+// ==========================================
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -102,18 +127,35 @@ app.use((req, res) => {
   });
 });
 
-// Global error handler
+// ==========================================
+// GLOBAL ERROR HANDLER
+// ==========================================
 app.use((err, req, res, next) => {
-  console.error(err.stack || err);
+  console.error('\n========== API ERROR ==========');
+  console.error('Request:', req.method, req.originalUrl);
+  console.error('Error name:', err.name);
+  console.error('Error message:', err.message);
+  console.error('Error details:', err.error || err);
+  console.error('Stack:', err.stack);
+  console.error('================================\n');
 
-  const statusCode = err.statusCode || err.status || 500;
+  let statusCode = err.statusCode || err.status || 500;
+
+  // Handle video upload errors
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    statusCode = 413;
+  } else if (err.name === 'MulterError') {
+    statusCode = 400;
+  }
+
+  const isProduction = process.env.NODE_ENV === 'production';
 
   res.status(statusCode).json({
     success: false,
     message:
-      statusCode >= 500
+      isProduction && statusCode >= 500
         ? 'Internal server error'
-        : err.message,
+        : err.message || 'Something went wrong.',
   });
 });
 

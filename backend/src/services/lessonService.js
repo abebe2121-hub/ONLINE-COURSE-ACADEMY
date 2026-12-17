@@ -7,6 +7,52 @@ const {
   deleteVideoFromCloudinary,
 } = require('./videoUploadService');
 
+// Convert a YouTube URL into a standard YouTube URL.
+// Returns null when the URL is not a supported YouTube link.
+const getYouTubeUrl = (videoUrl) => {
+  if (typeof videoUrl !== 'string' || !videoUrl.trim()) {
+    return null;
+  }
+
+  try {
+    const parsedUrl = new URL(videoUrl.trim());
+    const hostname = parsedUrl.hostname.toLowerCase();
+
+    let videoId = null;
+
+    if (hostname === 'youtu.be') {
+      videoId = parsedUrl.pathname.split('/').filter(Boolean)[0];
+    } else if (
+      hostname === 'youtube.com' ||
+      hostname === 'www.youtube.com' ||
+      hostname === 'm.youtube.com' ||
+      hostname === 'music.youtube.com' ||
+      hostname === 'youtube-nocookie.com' ||
+      hostname === 'www.youtube-nocookie.com'
+    ) {
+      if (parsedUrl.pathname === '/watch') {
+        videoId = parsedUrl.searchParams.get('v');
+      } else {
+        const parts = parsedUrl.pathname.split('/').filter(Boolean);
+
+        if (
+          ['embed', 'shorts', 'live', 'v'].includes(parts[0])
+        ) {
+          videoId = parts[1];
+        }
+      }
+    }
+
+    if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      return null;
+    }
+
+    return `https://www.youtube.com/watch?v=${videoId}`;
+  } catch {
+    return null;
+  }
+};
+
 // Get all lessons.
 const getAllLessons = async (moduleId) => {
   const where = {};
@@ -99,26 +145,28 @@ const saveUploadedVideo = async (lesson, uploadedVideo) => {
   try {
     await lesson.update({
       videoUrl: uploadedVideo.videoUrl,
-      videoPublicId: uploadedVideo.videoPublicId,
-      durationSeconds: uploadedVideo.durationSeconds,
+      videoPublicId: uploadedVideo.videoPublicId || null,
+      durationSeconds: uploadedVideo.durationSeconds || 0,
     });
   } catch (error) {
     // Clean up the new Cloudinary upload if database saving fails.
-    try {
-      await deleteVideoFromCloudinary(
-        uploadedVideo.videoPublicId
-      );
-    } catch (cleanupError) {
-      console.error(
-        'New video cleanup failed:',
-        cleanupError.message
-      );
+    if (uploadedVideo.videoPublicId) {
+      try {
+        await deleteVideoFromCloudinary(
+          uploadedVideo.videoPublicId
+        );
+      } catch (cleanupError) {
+        console.error(
+          'New video cleanup failed:',
+          cleanupError.message
+        );
+      }
     }
 
     throw error;
   }
 
-  // Delete the previous video after successfully saving the new one.
+  // Delete the previous Cloudinary video after saving the new video.
   if (oldPublicId && oldPublicId !== uploadedVideo.videoPublicId) {
     try {
       await deleteVideoFromCloudinary(oldPublicId);
@@ -146,7 +194,8 @@ const uploadLessonVideo = async (id, fileBuffer) => {
   return saveUploadedVideo(lesson, uploadedVideo);
 };
 
-// Upload a video directly from an online URL.
+// Import a video from a URL.
+// YouTube URLs are saved directly; direct video URLs use Cloudinary.
 const uploadLessonVideoFromUrl = async (id, videoUrl) => {
   const lesson = await Lesson.findByPk(id);
 
@@ -154,8 +203,23 @@ const uploadLessonVideoFromUrl = async (id, videoUrl) => {
     throw new Error('Lesson not found.');
   }
 
+  if (typeof videoUrl !== 'string' || !videoUrl.trim()) {
+    throw new Error('Please provide a video URL.');
+  }
+
+  const youtubeUrl = getYouTubeUrl(videoUrl);
+
+  if (youtubeUrl) {
+    return saveUploadedVideo(lesson, {
+      videoUrl: youtubeUrl,
+      videoPublicId: null,
+      durationSeconds: 0,
+    });
+  }
+
+  // Non-YouTube URLs must be direct, publicly accessible video URLs.
   const uploadedVideo = await uploadVideoFromUrlToCloudinary(
-    videoUrl
+    videoUrl.trim()
   );
 
   return saveUploadedVideo(lesson, uploadedVideo);
