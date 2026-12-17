@@ -16,11 +16,18 @@ import {
 
 import Navbar from '../../components/common/Navbar';
 import Footer from '../../components/common/Footer';
+import VideoPlayer from '../../components/video/VideoPlayer';
 import learningService from '../../services/learningService';
 
 function formatDuration(seconds = 0) {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
+  const totalSeconds = Math.max(0, Number(seconds) || 0);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m ${remainingSeconds}s`;
+  }
 
   return minutes > 0
     ? `${minutes}m ${remainingSeconds}s`
@@ -52,21 +59,29 @@ function LearningRoom() {
     }))
   );
 
+  // Load one lesson.
   const loadLesson = async (lessonId) => {
     try {
       setLessonLoading(true);
       setError('');
 
       const response = await learningService.getLesson(lessonId);
-      const data = response.data;
+
+      // learningService returns Axios response.data.
+      // Backend JSON: { success, message, data: { lesson, progress } }
+      const data = response?.data;
+
+      if (!data?.lesson) {
+        throw new Error('Lesson data was not returned by the server.');
+      }
 
       setActiveLesson(data.lesson);
-      setLessonProgress(data.progress);
+      setLessonProgress(data.progress || null);
       setWatchedSeconds(data.progress?.watchedSeconds || 0);
-
     } catch (err) {
       setError(
         err.response?.data?.message ||
+        err.message ||
         'Unable to load this lesson.'
       );
     } finally {
@@ -74,6 +89,7 @@ function LearningRoom() {
     }
   };
 
+  // Load course content.
   const loadCourse = useCallback(async () => {
     try {
       setLoading(true);
@@ -82,7 +98,12 @@ function LearningRoom() {
       const response =
         await learningService.getCourseContent(courseId);
 
-      const courseData = response.data;
+      // Backend JSON: { success, message, data: { course } }
+      const courseData = response?.data?.course;
+
+      if (!courseData) {
+        throw new Error('Course data was not returned by the server.');
+      }
 
       setCourse(courseData);
 
@@ -99,11 +120,15 @@ function LearningRoom() {
 
       if (firstLesson) {
         await loadLesson(firstLesson.id);
+      } else {
+        setActiveLesson(null);
+        setLessonProgress(null);
+        setWatchedSeconds(0);
       }
-
     } catch (err) {
       setError(
         err.response?.data?.message ||
+        err.message ||
         'Unable to load course content.'
       );
     } finally {
@@ -122,20 +147,22 @@ function LearningRoom() {
     }));
   };
 
+  // Save lesson progress.
   const saveProgress = async (isCompleted = false) => {
     if (!activeLesson || savingProgress) return;
 
     try {
       setSavingProgress(true);
 
-      const duration = Number(activeLesson.durationSeconds || 0);
+      const duration = Number(
+        activeLesson.durationSeconds || 0
+      );
 
       const seconds = isCompleted
         ? duration
-        : Math.min(
-            Math.floor(watchedSeconds),
-            duration
-          );
+        : duration > 0
+          ? Math.min(Math.floor(watchedSeconds), duration)
+          : Math.floor(watchedSeconds);
 
       const response =
         await learningService.updateLessonProgress(
@@ -146,21 +173,29 @@ function LearningRoom() {
           }
         );
 
-      setLessonProgress(response.data.progress);
+      // learningService returns the backend JSON body.
+      // Backend JSON: { success, message, data: { progress, courseProgress } }
+      const data = response?.data;
+
+      if (!data) {
+        throw new Error('Progress data was not returned by the server.');
+      }
+
+      setLessonProgress(data.progress || null);
 
       setWatchedSeconds(
-        response.data.progress.watchedSeconds
+        data.progress?.watchedSeconds || 0
       );
 
       setCourseProgress(
-        response.data.courseProgress.percentage
+        data.courseProgress?.percentage || 0
       );
 
       setError('');
-
     } catch (err) {
       setError(
         err.response?.data?.message ||
+        err.message ||
         'Unable to save lesson progress.'
       );
     } finally {
@@ -266,6 +301,7 @@ function LearningRoom() {
           {/* Video and Lesson Information */}
           <section className="min-w-0 lg:col-span-2">
 
+            {/* Video Player */}
             <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
 
               {lessonLoading ? (
@@ -273,12 +309,10 @@ function LearningRoom() {
                   <FaSpinner className="animate-spin text-3xl text-white" />
                 </div>
               ) : activeLesson?.videoUrl ? (
-                <video
+                <VideoPlayer
                   key={activeLesson.id}
-                  controls
-                  controlsList="nodownload"
-                  className="aspect-video w-full"
-                  src={activeLesson.videoUrl}
+                  videoUrl={activeLesson.videoUrl}
+                  title={activeLesson.title}
                   onTimeUpdate={(event) => {
                     setWatchedSeconds(
                       Math.floor(event.currentTarget.currentTime)
@@ -286,9 +320,7 @@ function LearningRoom() {
                   }}
                   onPause={() => saveProgress(false)}
                   onEnded={() => saveProgress(true)}
-                >
-                  Your browser does not support video playback.
-                </video>
+                />
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center gap-3 text-white">
                   <FaPlay className="text-4xl" />
@@ -311,7 +343,9 @@ function LearningRoom() {
 
                 <div>
                   <p className="text-sm font-medium text-indigo-600">
-                    {activeLesson?.module?.title || 'Course lesson'}
+                    {activeLesson?.module?.title ||
+                      lessons[currentIndex]?.moduleTitle ||
+                      'Course lesson'}
                   </p>
 
                   <h2 className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
@@ -385,7 +419,7 @@ function LearningRoom() {
                     currentIndex >= lessons.length - 1 ||
                     lessonLoading
                   }
-                  className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-white"
                 >
                   Next
                   <FaArrowRight />
@@ -477,7 +511,8 @@ function LearningRoom() {
                           <button
                             key={lesson.id}
                             onClick={() => loadLesson(lesson.id)}
-                            className={`flex w-full items-center gap-3 px-4 py-3 text-left transition ${
+                            disabled={lessonLoading}
+                            className={`flex w-full items-center gap-3 px-4 py-3 text-left transition disabled:cursor-wait ${
                               isActive
                                 ? 'border-l-4 border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40'
                                 : 'hover:bg-gray-50 dark:hover:bg-gray-800'

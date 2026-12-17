@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import {
   FaSearch,
   FaLaptopCode,
-  FaStar,
   FaClock,
   FaGraduationCap,
   FaArrowRight,
@@ -12,7 +11,6 @@ import {
   FaCode,
   FaDatabase,
   FaProjectDiagram,
-  FaGithub,
   FaSpinner,
   FaExclamationCircle,
 } from 'react-icons/fa';
@@ -25,8 +23,7 @@ const phases = [
   {
     number: '01',
     title: 'Web Development Foundations',
-    description:
-      'Understand the Internet, HTML, CSS and CSS frameworks. Build your first personal portfolio using only HTML and CSS.',
+    description: 'Understand the Internet, HTML, CSS and CSS frameworks. Build your first personal portfolio using only HTML and CSS.',
     topics: ['Internet Introduction', 'HTML', 'CSS', 'CSS Frameworks', 'Personal Portfolio'],
     icon: <FaLaptopCode />,
     color: 'from-blue-500 to-indigo-600',
@@ -34,8 +31,7 @@ const phases = [
   {
     number: '02',
     title: 'JavaScript Programming',
-    description:
-      'Learn programming fundamentals, algorithms, problem-solving, arrays, objects and object-oriented programming.',
+    description: 'Learn programming fundamentals, algorithms, problem-solving, arrays, objects and object-oriented programming.',
     topics: ['JavaScript Fundamentals', 'Functions', 'Arrays and Objects', 'Algorithms', 'OOP'],
     icon: <FaCode />,
     color: 'from-amber-500 to-orange-600',
@@ -43,8 +39,7 @@ const phases = [
   {
     number: '03',
     title: 'Full-Stack Technologies',
-    description:
-      'Learn version control, React, Node.js, Express and databases. Connect frontend applications to backend APIs.',
+    description: 'Learn version control, React, Node.js, Express and databases. Connect frontend applications to backend APIs.',
     topics: ['Git and GitHub', 'React.js', 'Node.js', 'Express.js', 'MySQL and REST APIs'],
     icon: <FaDatabase />,
     color: 'from-emerald-500 to-teal-600',
@@ -52,8 +47,7 @@ const phases = [
   {
     number: '04',
     title: 'Real-World Projects',
-    description:
-      'Apply everything you have learned to plan, develop, test and deploy complete full-stack applications.',
+    description: 'Apply everything you have learned to plan, develop, test and deploy complete full-stack applications.',
     topics: ['Project Planning', 'Frontend Development', 'Backend Development', 'Testing', 'Deployment'],
     icon: <FaProjectDiagram />,
     color: 'from-violet-500 to-purple-600',
@@ -61,8 +55,10 @@ const phases = [
 ];
 
 const isFullStackCourse = (course) => {
-  const title = (course.title || '').toLowerCase().replace(/-/g, ' ');
-  return title.includes('full stack');
+  const categoryName = (course.category?.name || '').toLowerCase();
+
+  return categoryName.includes('full-stack web development') ||
+    categoryName.includes('full stack web development');
 };
 
 function Courses() {
@@ -79,17 +75,15 @@ function Courses() {
         setError('');
 
         const response = await courseService.getAllCourses();
-
         const publishedCourses = response.data?.courses || [];
 
-        // This academy currently offers Full-Stack Web Development only.
         const fullStackCourses = publishedCourses.filter(isFullStackCourse);
 
         setCourses(fullStackCourses);
       } catch (err) {
         setError(
           err.response?.data?.message ||
-            'Unable to load courses. Please check your backend server.'
+          'Unable to load courses. Please check your backend server.'
         );
       } finally {
         setLoading(false);
@@ -105,6 +99,7 @@ function Courses() {
 
       const matchesSearch =
         (course.title || '').toLowerCase().includes(searchText) ||
+        (course.shortDescription || '').toLowerCase().includes(searchText) ||
         (course.description || '').toLowerCase().includes(searchText);
 
       const matchesLevel =
@@ -120,7 +115,6 @@ function Courses() {
       <Navbar />
 
       <main>
-        {/* Hero section */}
         <section className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-indigo-700 to-violet-800 px-4 py-20 text-white sm:px-6">
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
           <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl" />
@@ -136,14 +130,11 @@ function Courses() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-3xl text-base leading-7 text-blue-100 sm:text-lg">
-              Start with HTML and CSS, master JavaScript, learn modern
-              frontend and backend technologies, and build real-world
-              full-stack projects.
+              Start with HTML and CSS, master JavaScript, learn modern frontend and backend technologies, and build real-world full-stack projects.
             </p>
 
             <div className="mx-auto mt-9 flex max-w-xl items-center gap-3 rounded-2xl bg-white p-2 shadow-2xl">
               <FaSearch className="ml-3 shrink-0 text-slate-400" />
-
               <input
                 type="search"
                 value={search}
@@ -152,7 +143,6 @@ function Courses() {
                 className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
                 aria-label="Search courses"
               />
-
               <button
                 type="button"
                 onClick={() => setSearch('')}
@@ -164,20 +154,16 @@ function Courses() {
           </div>
         </section>
 
-        {/* Four phases */}
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="mb-10 text-center">
             <p className="text-sm font-bold uppercase tracking-widest text-blue-600">
               Your learning journey
             </p>
-
             <h2 className="mt-2 text-3xl font-extrabold text-[var(--heading)] sm:text-4xl">
               Four Phases to Become a Full-Stack Developer
             </h2>
-
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[var(--muted)]">
-              Follow a structured learning path from web development
-              fundamentals to professional full-stack projects.
+              Follow a structured learning path from web development fundamentals to professional full-stack projects.
             </p>
           </div>
 
@@ -188,17 +174,13 @@ function Courses() {
                 className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-blue-500/50 hover:shadow-xl"
               >
                 <div className="flex items-start gap-4">
-                  <div
-                    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${phase.color} text-2xl text-white shadow-lg`}
-                  >
+                  <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${phase.color} text-2xl text-white shadow-lg`}>
                     {phase.icon}
                   </div>
-
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold uppercase tracking-widest text-blue-600">
                       Phase {phase.number}
                     </p>
-
                     <h3 className="mt-1 text-xl font-extrabold text-[var(--heading)]">
                       {phase.title}
                     </h3>
@@ -224,18 +206,15 @@ function Courses() {
           </div>
         </section>
 
-        {/* Actual published course */}
         <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
           <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <p className="text-sm font-bold uppercase tracking-widest text-blue-600">
                 Start learning today
               </p>
-
               <h2 className="mt-2 text-3xl font-extrabold text-[var(--heading)]">
                 Available Full-Stack Course
               </h2>
-
               <p className="mt-3 text-sm text-[var(--muted)]">
                 Courses published by our academy appear here.
               </p>
@@ -264,11 +243,8 @@ function Courses() {
           ) : error ? (
             <div className="rounded-2xl border border-red-300 bg-red-50 px-6 py-12 text-center text-red-700">
               <FaExclamationCircle className="mx-auto text-4xl" />
-              <h3 className="mt-4 text-xl font-bold">
-                Could Not Load Courses
-              </h3>
+              <h3 className="mt-4 text-xl font-bold">Could Not Load Courses</h3>
               <p className="mt-2 text-sm">{error}</p>
-
               <button
                 type="button"
                 onClick={() => window.location.reload()}
@@ -310,11 +286,9 @@ function Courses() {
                     <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
                       Full-Stack Web Development
                     </span>
-
                     <h3 className="mt-3 text-xl font-extrabold leading-7 text-[var(--heading)] transition-colors group-hover:text-blue-600">
                       {course.title}
                     </h3>
-
                     <p className="mt-3 line-clamp-3 text-sm leading-6 text-[var(--muted)]">
                       {course.shortDescription || course.description}
                     </p>
@@ -324,7 +298,6 @@ function Courses() {
                         <FaClock className="text-blue-500" />
                         {course.durationHours || 0} hours
                       </span>
-
                       <span className="flex items-center gap-2">
                         <FaBookOpen className="text-blue-500" />
                         Four learning phases
@@ -333,17 +306,11 @@ function Courses() {
 
                     <div className="mt-5 flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-xs text-[var(--muted)]">
-                          Course price
-                        </p>
-
+                        <p className="text-xs text-[var(--muted)]">Course price</p>
                         <p className="mt-1 text-lg font-extrabold text-emerald-500">
-                          {Number(course.price) === 0
-                            ? 'Free'
-                            : Number(course.price).toFixed(2)}
+                          {Number(course.price) === 0 ? 'Free' : Number(course.price).toFixed(2)}
                         </p>
                       </div>
-
                       <Link
                         to={`/courses/${course.id}`}
                         className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition-all hover:bg-blue-700 hover:shadow-lg"
@@ -359,19 +326,16 @@ function Courses() {
           ) : (
             <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-16 text-center">
               <FaSearch className="mx-auto text-4xl text-[var(--muted)]" />
-
               <h3 className="mt-5 text-xl font-bold text-[var(--heading)]">
                 {courses.length === 0
                   ? 'No Published Full-Stack Course Yet'
                   : 'No Matching Courses Found'}
               </h3>
-
               <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-[var(--muted)]">
                 {courses.length === 0
                   ? 'The Full-Stack Web Development course will appear here after an administrator creates and publishes it.'
                   : 'Try another search term or change the level filter.'}
               </p>
-
               <button
                 type="button"
                 onClick={() => {

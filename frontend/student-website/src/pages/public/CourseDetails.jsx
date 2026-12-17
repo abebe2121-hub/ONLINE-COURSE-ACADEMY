@@ -78,30 +78,59 @@ function CourseDetails() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
+    let isMounted = true;
+
     const loadCourse = async () => {
       try {
         setLoading(true);
         setError('');
+        setCourse(null);
 
         const response = await courseService.getCourseById(id);
-        const loadedCourse = response.data;
 
-        if (loadedCourse.status !== 'published') {
-          setError('This course is not currently available.');
-          return;
+        const loadedCourse =
+          response?.data?.course ||
+          response?.data;
+
+        if (!loadedCourse || !loadedCourse.id) {
+          throw new Error('Course information was not found.');
         }
 
-        setCourse(loadedCourse);
+        // The public API may not include the status field.
+        // Only reject the course when a status is provided
+        // and it is explicitly not published.
+        if (
+          loadedCourse.status &&
+          loadedCourse.status !== 'published'
+        ) {
+          throw new Error('This course is not currently available.');
+        }
+
+        if (isMounted) {
+          setCourse(loadedCourse);
+        }
       } catch (err) {
-        setError(
-          err.response?.data?.message || 'Unable to load course details.'
-        );
+        if (isMounted) {
+          setError(
+            err.response?.data?.message ||
+              err.message ||
+              'Unable to load course details.'
+          );
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
-    loadCourse();
+    if (id) {
+      loadCourse();
+    }
+
+    return () => {
+      isMounted = false;
+    };
   }, [id]);
 
   const handleEnrollment = async () => {
@@ -143,12 +172,15 @@ function CourseDetails() {
     return (
       <div className="min-h-screen bg-[var(--page)] text-[var(--text)]">
         <Navbar />
+
         <div className="flex min-h-[60vh] flex-col items-center justify-center">
           <FaSpinner className="animate-spin text-4xl text-blue-600" />
+
           <p className="mt-4 text-sm font-semibold text-[var(--muted)]">
             Loading course details...
           </p>
         </div>
+
         <Footer />
       </div>
     );
@@ -158,11 +190,18 @@ function CourseDetails() {
     return (
       <div className="min-h-screen bg-[var(--page)] text-[var(--text)]">
         <Navbar />
+
         <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-6 text-center">
-          <h2 className="text-2xl font-extrabold text-[var(--heading)]">
+          <FaBookOpen className="text-5xl text-blue-600" />
+
+          <h2 className="mt-5 text-2xl font-extrabold text-[var(--heading)]">
             Course Unavailable
           </h2>
-          <p className="mt-3 text-sm text-red-500">{error}</p>
+
+          <p className="mt-3 text-sm text-red-500">
+            {error}
+          </p>
+
           <Link
             to="/courses"
             className="mt-6 rounded-xl bg-blue-600 px-6 py-3 font-bold text-white hover:bg-blue-700"
@@ -170,9 +209,14 @@ function CourseDetails() {
             Browse Courses
           </Link>
         </div>
+
         <Footer />
       </div>
     );
+  }
+
+  if (!course) {
+    return null;
   }
 
   return (
@@ -201,7 +245,7 @@ function CourseDetails() {
                 </h1>
 
                 <p className="mt-5 max-w-2xl leading-8 text-blue-100">
-                  {course.description}
+                  {course.description || course.shortDescription}
                 </p>
 
                 <div className="mt-7 flex flex-wrap gap-5 text-sm font-semibold text-blue-100">
@@ -236,7 +280,10 @@ function CourseDetails() {
                 )}
 
                 <div className="p-4">
-                  <p className="text-sm text-blue-100">Course price</p>
+                  <p className="text-sm text-blue-100">
+                    Course price
+                  </p>
+
                   <p className="mt-1 text-3xl font-extrabold">
                     {Number(course.price) === 0
                       ? 'Free'
